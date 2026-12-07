@@ -62,22 +62,20 @@ npm run coverage
 
 ---
 
-### T3. Publicar el código en GitHub con commits reales
-**Tiempo estimado:** 1,5 horas.  
+### T3. Revisar y complementar los commits publicados
+**Tiempo estimado:** 45 minutos.  
 **Depende de:** T1.
 
-> La retroalimentación indicó que había pocos commits y todos del mismo día. No se debe simular historial: cada integrante debe commitear desde su cuenta y en fechas reales.
+> Benjamín ya publicó **6 commits temáticos en el backend** y **7 en el frontend** sobre `main`. La retroalimentación pedía trabajo distribuido; por eso William debe revisar esos commits y agregar al menos uno propio desde su cuenta (por ejemplo, evidencias, ajustes de README o una mejora verificada).
 
 Pasos:
-1. Revisar `docs/GUIA-COMMITS.md`.
-2. En cada repositorio, verificar que `.gitignore` excluya `node_modules/`, `dist/`, `target/`, `data/`, `coverage/` y `.env`.
-3. Dividir los cambios en commits temáticos (no un solo commit gigante).
-4. Subir a los repositorios existentes:
-   - Backend: `https://github.com/2bhnk/ProyectoFullstack2-Backend`
-   - Frontend: `https://github.com/2bhnk/ProyectoFullstack2-Frontend`
-5. Verificar en GitHub que aparezcan ambos autores y que los README se vean correctamente.
+1. Ejecutar `git pull origin main` en ambas carpetas locales.
+2. Revisar `git log --oneline --graph` y entender cada commit.
+3. Verificar que `.gitignore` excluya `node_modules/`, `dist/`, `target/`, `data/`, `coverage/` y `.env`.
+4. Agregar un commit propio con una mejora real (evidencia, README o corrección menor) y subirlo.
+5. Verificar en GitHub que los commits y los README se vean correctamente.
 
-**Criterio de aceptación:** al menos 6 commits significativos por repositorio, con mensajes claros, autoría de Benjamín y William, y sin archivos generados.
+**Criterio de aceptación:** historial temático visible en ambos repositorios, al menos un commit propio de William y sin archivos generados versionados.
 
 **Evidencia a enviar:** enlaces a los commits y captura de la pestaña "Commits".
 

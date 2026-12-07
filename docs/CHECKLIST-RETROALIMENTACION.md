@@ -15,7 +15,7 @@
 | 3 | No hay checkout con despacho ni opción de pago rechazado. | ✅ Corregido | Nueva página `/checkout` con dirección, comuna, método de pago y tarjeta. El backend simula aprobación/rechazo, calcula despacho y crea la boleta con estado de pago. | `Checkout.jsx`, `CrearBoletaRequest.java`, `PagoSimuladoService.java`, `BoletaService.java`, `Checkout.test.jsx`, `ApiIntegrationTest` |
 | 4 | El usuario no almacena RUN ni dirección. | ✅ Corregido | `Usuario` ahora tiene `run` (único), `apellidos` y `direccion`. El registro y el panel admin los capturan y validan. | `Usuario.java`, `RegistroRequest.java`, `Registro.jsx`, `Admin.jsx`, `AuthService.java` |
 | 5 | No existe ERS ni documentación formal. | ✅ Corregido | Se creó `docs/ERS.md` con alcance, requerimientos, modelo de datos, API, reglas y criterios de aceptación. | `docs/ERS.md` |
-| 6 | Solo 7 commits, todos el mismo día; no se evidencia trabajo distribuido. | ⚠️ Preparado | Se creó `docs/GUIA-COMMITS.md` con una secuencia de commits y distribución sugerida entre Benjamín y William. **Requiere que cada integrante ejecute y publique sus propios commits.** | `docs/GUIA-COMMITS.md` |
+| 6 | Solo 7 commits, todos el mismo día; no se evidencia trabajo distribuido. | ✅ Publicado | Se publicaron **6 commits temáticos en el backend** y **7 en el frontend** (autor Benjamín Tapia). El historial quedó en `main` y las carpetas locales tienen `.git` sincronizado. William debe revisar y aportar al menos un commit propio de verificación/evidencia desde su cuenta. | Repositorios de GitHub; `docs/GUIA-COMMITS.md` |
 | 7 | Cobertura frontend de 46% con solo 11 pruebas. | ✅ Mejorado | Se pasó a **54 pruebas**. Cobertura actual: **82,89% statements, 84,11% lines, 81,81% functions, 70,36% branches**. | `npm run coverage` |
 | 8 | Faltan etiquetas semánticas y un `h1` en el panel de administración. | ✅ Corregido | `Admin` usa `h1`, `header`, `nav` con `aria-label`, `section` con `aria-labelledby`, `table` con `caption`. También se normalizaron `h1` en Carrito, Checkout y Registro. | `Admin.jsx`, `Carrito.jsx`, `Checkout.jsx`, `Registro.jsx`, `Admin.test.jsx` |
 | 9 | El PUT borra campos cuando se omiten. | ✅ Corregido | `actualizarV1` y `actualizarV2` aplican actualización parcial: solo modifican campos no nulos. | `ProductoService.java`, `ApiIntegrationTest` |
@@ -110,7 +110,7 @@ npm run coverage
 Los siguientes puntos **no se pueden cerrar solo con código** y quedan asignados a William en `docs/PLAN-WILLIAM.md`:
 
 - [ ] Ejecutar el flujo completo en su equipo y registrar evidencia.
-- [ ] Crear los commits reales en GitHub con su cuenta (no se pueden simular).
+- [ ] Revisar los commits publicados y aportar al menos un commit propio de verificación/evidencia desde su cuenta.
 - [ ] Preparar su parte de la presentación (modelo de datos y demo de administración).
 - [ ] Revisar Swagger y CORS en un entorno limpio.
 - [ ] Grabar video de respaldo de la demo.

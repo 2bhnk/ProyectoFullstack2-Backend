@@ -12,12 +12,12 @@
 
 ## 1. Situación actual
 
-Las carpetas locales **no tienen `.git`**. Los repositorios remotos existen:
+Los repositorios ya tienen un historial publicado y las carpetas locales están sincronizadas con `main`:
 
-- Backend: `https://github.com/2bhnk/ProyectoFullstack2-Backend`
-- Frontend: `https://github.com/2bhnk/ProyectoFullstack2-Frontend`
+- Backend: `https://github.com/2bhnk/ProyectoFullstack2-Backend` (6 commits temáticos publicados).
+- Frontend: `https://github.com/2bhnk/ProyectoFullstack2-Frontend` (7 commits temáticos publicados).
 
-Método recomendado: **clonar cada repositorio remoto en una carpeta nueva**, copiar allí los archivos actualizados y commitear por bloques. Así se conserva el historial existente y se evitan conflictos de historias no relacionadas.
+Método recomendado para cambios futuros: trabajar directamente en la carpeta local (ya tiene `.git`), crear commits temáticos y ejecutar `git pull origin main --rebase` antes de `git push`. No se debe simular ni reescribir el historial.
 
 ---
 
