@@ -11,5 +11,6 @@ public record ProductoV2Response(
         String imagen,
         String distribuidor,
         String categoria,
+        Long categoriaId,
         String descripcion) {
 }

@@ -69,14 +69,14 @@ public class ProductoService {
     @Transactional
     public ProductoV1Response actualizarV1(String id, ProductoV1Request request) {
         Producto producto = buscar(id);
-        producto.setNombre(request.nombre().trim());
-        producto.setNombreCorto(request.nombreCorto());
+        // Actualización parcial segura: los campos omitidos conservan su valor actual.
+        if (request.nombre() != null) producto.setNombre(request.nombre().trim());
+        if (request.nombreCorto() != null) producto.setNombreCorto(request.nombreCorto());
         if (request.precio() != null) producto.setPrecio(request.precio());
         if (request.stock() != null) producto.setStock(request.stock());
-        producto.setImagen(request.imagen());
-        producto.setDistribuidor(request.distribuidor());
-        producto.setDescripcion(request.descripcion());
-        // Si no se envía categoría se conserva la actual (no se borra por omisión).
+        if (request.imagen() != null) producto.setImagen(request.imagen());
+        if (request.distribuidor() != null) producto.setDistribuidor(request.distribuidor());
+        if (request.descripcion() != null) producto.setDescripcion(request.descripcion());
         if (request.categoriaId() != null) {
             producto.setCategoria(buscarCategoria(request.categoriaId()));
         }
@@ -129,13 +129,14 @@ public class ProductoService {
     @Transactional
     public ProductoV2Response actualizarV2(String id, ProductoV2Request request) {
         Producto producto = buscar(id);
-        producto.setNombre(request.nombre().trim());
-        producto.setNombreCorto(request.nombreCorto());
-        producto.setPrecio(request.precio());
-        producto.setStock(request.stock());
-        producto.setImagen(request.imagen());
-        producto.setDistribuidor(request.distribuidor());
-        producto.setDescripcion(request.descripcion());
+        // Actualización parcial segura: no se borran campos omitidos.
+        if (request.nombre() != null) producto.setNombre(request.nombre().trim());
+        if (request.nombreCorto() != null) producto.setNombreCorto(request.nombreCorto());
+        if (request.precio() != null) producto.setPrecio(request.precio());
+        if (request.stock() != null) producto.setStock(request.stock());
+        if (request.imagen() != null) producto.setImagen(request.imagen());
+        if (request.distribuidor() != null) producto.setDistribuidor(request.distribuidor());
+        if (request.descripcion() != null) producto.setDescripcion(request.descripcion());
         if (request.categoriaId() != null) {
             producto.setCategoria(buscarCategoria(request.categoriaId()));
         }
@@ -225,6 +226,7 @@ public class ProductoService {
         return new ProductoV2Response(p.getId(), p.getNombre(), p.getNombreCorto(),
                 p.getPrecio(), p.getStock(), p.getVendidos(), p.getImagen(), p.getDistribuidor(),
                 p.getCategoria() != null ? p.getCategoria().getNombre() : p.getCategoriaNombre(),
+                p.getCategoria() != null ? p.getCategoria().getId() : null,
                 p.getDescripcion());
     }
 }
