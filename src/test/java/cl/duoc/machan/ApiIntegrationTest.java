@@ -87,27 +87,46 @@ class ApiIntegrationTest {
         return tokenVendedor;
     }
 
-    private String login(String email, String password) throws Exception {
+    private JsonNode loginJson(String email, String password) throws Exception {
         String body = "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}";
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.usuario.rol").isNotEmpty())
                 .andReturn();
-        return json(result).get("token").asText();
+        return json(result);
     }
 
-    private String registrarYObtenerToken(String nombre, String email, String password) throws Exception {
-        String body = "{\"nombre\":\"" + nombre + "\",\"email\":\"" + email + "\",\"password\":\"" + password + "\"}";
+    private String login(String email, String password) throws Exception {
+        return loginJson(email, password).get("token").asText();
+    }
+
+    private String registrarYObtenerToken(String nombre, String email, String password, String run) throws Exception {
+        String body = "{\"nombre\":\"" + nombre + "\",\"apellidos\":\"Prueba Integración\","
+                + "\"run\":\"" + run + "\",\"email\":\"" + email + "\",\"password\":\"" + password + "\","
+                + "\"direccion\":\"Av. de Prueba 123, Santiago\"}";
         MvcResult result = mockMvc.perform(post("/api/v1/auth/registro")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                .andExpect(jsonPath("$.usuario.run").value(run))
                 .andReturn();
         return json(result).get("token").asText();
+    }
+
+    /** Cuerpo de checkout válido. El pago con tarjeta de prueba se aprueba. */
+    private String boletaBody(String items, String cupon) {
+        String cuponJson = cupon == null ? "null" : "\"" + cupon + "\"";
+        return "{\"items\":" + items + ",\"cupon\":" + cuponJson
+                + ",\"direccionDespacho\":\"Av. Siempre Viva 742\","
+                + "\"comunaDespacho\":\"Santiago\","
+                + "\"metodoPago\":\"TARJETA\","
+                + "\"numeroTarjeta\":\"1234567890123456\"}";
     }
 
     private JsonNode json(MvcResult result) throws Exception {
@@ -148,11 +167,14 @@ class ApiIntegrationTest {
         @Test
         @DisplayName("Registro crea CLIENTE, el token sirve para /me y para volver a loguearse")
         void registroCreaClienteYTokenEsValido() throws Exception {
-            String token = registrarYObtenerToken("Nuevo Cliente", "nuevo@correo.cl", "secreto1");
+            String token = registrarYObtenerToken("Nuevo", "nuevo@correo.cl", "secreto1", "18000001-1");
 
             mockMvc.perform(get("/api/v1/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(token)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.email").value("nuevo@correo.cl"))
+                    .andExpect(jsonPath("$.apellidos").value("Prueba Integración"))
+                    .andExpect(jsonPath("$.run").value("18000001-1"))
+                    .andExpect(jsonPath("$.direccion").isNotEmpty())
                     .andExpect(jsonPath("$.rol").value("CLIENTE"));
 
             login("nuevo@correo.cl", "secreto1");
@@ -163,24 +185,61 @@ class ApiIntegrationTest {
         void registroNoPermiteEscalarRol() throws Exception {
             mockMvc.perform(post("/api/v1/auth/registro")
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"nombre\":\"Pillo\",\"email\":\"pillo@correo.cl\","
-                                    + "\"password\":\"secreto1\",\"rol\":\"ADMIN\"}"))
+                            .content("{\"nombre\":\"Pillo\",\"apellidos\":\"Malicioso\",\"run\":\"18000002-K\","
+                                    + "\"email\":\"pillo@correo.cl\",\"password\":\"secreto1\","
+                                    + "\"direccion\":\"Calle Test 1\",\"rol\":\"ADMIN\"}"))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.usuario.rol").value("CLIENTE"));
         }
 
         @Test
-        @DisplayName("Renovar token emite uno nuevo válido")
+        @DisplayName("Refresh token emite un access token nuevo y rota el refresh")
         void refreshEmiteNuevoToken() throws Exception {
+            JsonNode sesion = loginJson("cliente@machanstore.cl", "cliente123");
+            String refresh = sesion.get("refreshToken").asText();
+
             MvcResult result = mockMvc.perform(post("/api/v1/auth/refresh")
-                            .header(HttpHeaders.AUTHORIZATION, bearer(clienteToken())))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"refreshToken\":\"" + refresh + "\"}"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.token").isNotEmpty())
+                    .andExpect(jsonPath("$.refreshToken").isNotEmpty())
                     .andReturn();
 
-            String nuevo = json(result).get("token").asText();
-            mockMvc.perform(get("/api/v1/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(nuevo)))
-                    .andExpect(status().isOk());
+            JsonNode renovado = json(result);
+            assertThat(renovado.get("refreshToken").asText()).isNotEqualTo(refresh);
+
+            mockMvc.perform(get("/api/v1/auth/me")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(renovado.get("token").asText())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.email").value("cliente@machanstore.cl"));
+        }
+
+        @Test
+        @DisplayName("Un access token no sirve como refresh token")
+        void accessTokenNoSeAceptaComoRefresh() throws Exception {
+            mockMvc.perform(post("/api/v1/auth/refresh")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"refreshToken\":\"" + clienteToken() + "\"}"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("El JWT contiene sub, rol, tipo, iat y exp (para la defensa)")
+        void jwtContieneClaimsEsperados() throws Exception {
+            String token = clienteToken();
+            String payload = token.split("\\.")[1];
+            String jsonPlano = new String(java.util.Base64.getUrlDecoder().decode(payload),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            JsonNode claims = objectMapper.readTree(jsonPlano);
+
+            assertThat(claims.get("sub").asText()).isEqualTo("cliente@machanstore.cl");
+            assertThat(claims.get("rol").asText()).isEqualTo("CLIENTE");
+            assertThat(claims.get("tipo").asText()).isEqualTo("access");
+            assertThat(claims.get("nombre").asText()).isNotEmpty();
+            assertThat(claims.get("id").asLong()).isPositive();
+            assertThat(claims.get("iat").asLong()).isPositive();
+            assertThat(claims.get("exp").asLong()).isGreaterThan(claims.get("iat").asLong());
         }
 
         @Test
@@ -199,7 +258,9 @@ class ApiIntegrationTest {
         void registroCorreoRepetidoResponde409() throws Exception {
             mockMvc.perform(post("/api/v1/auth/registro")
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"nombre\":\"Otro\",\"email\":\"cliente@machanstore.cl\",\"password\":\"secreto1\"}"))
+                            .content("{\"nombre\":\"Otro\",\"apellidos\":\"Cliente\",\"run\":\"18000003-8\","
+                                    + "\"email\":\"cliente@machanstore.cl\",\"password\":\"secreto1\","
+                                    + "\"direccion\":\"Calle Test 2\"}"))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.status").value(409));
         }
@@ -209,11 +270,23 @@ class ApiIntegrationTest {
         void registroInvalidoResponde400() throws Exception {
             mockMvc.perform(post("/api/v1/auth/registro")
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"nombre\":\"\",\"email\":\"no-es-correo\",\"password\":\"123\"}"))
+                            .content("{\"nombre\":\"\",\"apellidos\":\"\",\"run\":\"123\","
+                                    + "\"email\":\"no-es-correo\",\"password\":\"123\",\"direccion\":\"\"}"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errores.email").isNotEmpty())
                     .andExpect(jsonPath("$.errores.password").isNotEmpty())
-                    .andExpect(jsonPath("$.errores.nombre").isNotEmpty());
+                    .andExpect(jsonPath("$.errores.nombre").isNotEmpty())
+                    .andExpect(jsonPath("$.errores.apellidos").isNotEmpty())
+                    .andExpect(jsonPath("$.errores.run").isNotEmpty())
+                    .andExpect(jsonPath("$.errores.direccion").isNotEmpty());
+
+            mockMvc.perform(post("/api/v1/auth/registro")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nombre\":\"Run\",\"apellidos\":\"Invalido\",\"run\":\"18000004-9\","
+                                    + "\"email\":\"runinvalido@correo.cl\",\"password\":\"secreto1\","
+                                    + "\"direccion\":\"Calle Test 3\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("RUN")));
         }
 
         @Test
@@ -366,7 +439,11 @@ class ApiIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.nombre").value("Figura Editada"))
                     .andExpect(jsonPath("$.precio").value(19990))
-                    .andExpect(jsonPath("$.stock").value(5));
+                    .andExpect(jsonPath("$.stock").value(5))
+                    // Un PUT parcial NO debe borrar los campos omitidos.
+                    .andExpect(jsonPath("$.nombreCorto").value("Test"))
+                    .andExpect(jsonPath("$.imagen").value("/images/x.webp"))
+                    .andExpect(jsonPath("$.distribuidor").value("Marca"));
 
             mockMvc.perform(patch("/api/v1/productos/figura-test/stock")
                             .header(HttpHeaders.AUTHORIZATION, bearer(adminToken()))
@@ -481,7 +558,7 @@ class ApiIntegrationTest {
             int stockAntes = stockEnBd(id);
             int vendidosAntes = vendidosEnBd(id);
 
-            String body = "{\"items\":[{\"productoId\":\"" + id + "\",\"cantidad\":2}],\"cupon\":\"DUOC20\"}";
+            String body = boletaBody("[{\"productoId\":\"" + id + "\",\"cantidad\":2}]", "DUOC20");
 
             MvcResult result = mockMvc.perform(post("/api/v1/boletas")
                             .header(HttpHeaders.AUTHORIZATION, bearer(clienteToken()))
@@ -491,8 +568,14 @@ class ApiIntegrationTest {
                     .andExpect(jsonPath("$.subtotal").value(63990 * 2))
                     .andExpect(jsonPath("$.descuento").value((int) Math.round(63990 * 2 * 0.20)))
                     .andExpect(jsonPath("$.total").value((int) Math.round(63990 * 2 * 0.80)))
+                    .andExpect(jsonPath("$.costoDespacho").value(0))
                     .andExpect(jsonPath("$.cupon").value("DUOC20"))
                     .andExpect(jsonPath("$.estado").value("PAGADA"))
+                    .andExpect(jsonPath("$.estadoPago").value("APROBADO"))
+                    .andExpect(jsonPath("$.metodoPago").value("TARJETA"))
+                    .andExpect(jsonPath("$.tarjetaUltimos4").value("3456"))
+                    .andExpect(jsonPath("$.direccionDespacho").value("Av. Siempre Viva 742"))
+                    .andExpect(jsonPath("$.comunaDespacho").value("Santiago"))
                     .andExpect(jsonPath("$.detalles[0].cantidad").value(2))
                     .andExpect(jsonPath("$.detalles[0].precioUnitario").value(63990))
                     .andReturn();
@@ -518,6 +601,45 @@ class ApiIntegrationTest {
         }
 
         @Test
+        @DisplayName("Pago rechazado: boleta RECHAZADA, despacho cobrado y stock intacto")
+        void pagoRechazadoNoDescuentaStock() throws Exception {
+            String id = "figura-pago-rechazado";
+            mockMvc.perform(post("/api/v1/productos")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(adminToken()))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"id\":\"" + id + "\",\"nombre\":\"Figura Pago Rechazado\","
+                                    + "\"precio\":1000,\"stock\":5}"))
+                    .andExpect(status().isCreated());
+
+            int stockAntes = stockEnBd(id);
+            String body = "{\"items\":[{\"productoId\":\"" + id + "\",\"cantidad\":1}],"
+                    + "\"cupon\":null,\"direccionDespacho\":\"Av. Siempre Viva 742\","
+                    + "\"comunaDespacho\":\"Santiago\",\"metodoPago\":\"TARJETA\","
+                    + "\"numeroTarjeta\":\"4000000000000002\"}";
+
+            MvcResult result = mockMvc.perform(post("/api/v1/boletas")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(clienteToken()))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.estado").value("RECHAZADA"))
+                    .andExpect(jsonPath("$.estadoPago").value("RECHAZADO"))
+                    .andExpect(jsonPath("$.tarjetaUltimos4").value("0002"))
+                    .andExpect(jsonPath("$.costoDespacho").value(4990))
+                    .andExpect(jsonPath("$.total").value(5990))
+                    .andReturn();
+
+            assertThat(stockEnBd(id)).isEqualTo(stockAntes);
+
+            long boletaId = json(result).get("id").asLong();
+            mockMvc.perform(patch("/api/v1/boletas/" + boletaId + "/estado")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(adminToken()))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"estado\":\"PAGADA\"}"))
+                    .andExpect(status().isConflict());
+        }
+
+        @Test
         @DisplayName("El precio lo define el servidor y líneas repetidas se agrupan")
         void lineasRepetidasSeAgrupan() throws Exception {
             String id = "pop-up-parade-daiwa-scarlet-l";
@@ -526,8 +648,8 @@ class ApiIntegrationTest {
             mockMvc.perform(post("/api/v1/boletas")
                             .header(HttpHeaders.AUTHORIZATION, bearer(clienteToken()))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"items\":[{\"productoId\":\"" + id + "\",\"cantidad\":1,\"precio\":1},"
-                                    + "{\"productoId\":\"" + id + "\",\"cantidad\":1}]}"))
+                            .content(boletaBody("[{\"productoId\":\"" + id + "\",\"cantidad\":1,\"precio\":1},"
+                                    + "{\"productoId\":\"" + id + "\",\"cantidad\":1}]", null)))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.detalles.length()").value(1))
                     .andExpect(jsonPath("$.detalles[0].cantidad").value(2))
@@ -542,9 +664,9 @@ class ApiIntegrationTest {
             int daiwaAntes = stockEnBd("nendoroid-daiwa-scarlet");
             int teioAntes = stockEnBd("alter-tokai-teio-horizon");
 
-            String body = "{\"items\":["
+            String body = boletaBody("["
                     + "{\"productoId\":\"nendoroid-daiwa-scarlet\",\"cantidad\":1},"
-                    + "{\"productoId\":\"alter-tokai-teio-horizon\",\"cantidad\":" + (teioAntes + 1) + "}]}";
+                    + "{\"productoId\":\"alter-tokai-teio-horizon\",\"cantidad\":" + (teioAntes + 1) + "}]", null);
 
             mockMvc.perform(post("/api/v1/boletas")
                             .header(HttpHeaders.AUTHORIZATION, bearer(clienteToken()))
@@ -563,19 +685,19 @@ class ApiIntegrationTest {
             mockMvc.perform(post("/api/v1/boletas")
                             .header(HttpHeaders.AUTHORIZATION, bearer(clienteToken()))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"items\":[{\"productoId\":\"no-existe\",\"cantidad\":1}]}"))
+                            .content(boletaBody("[{\"productoId\":\"no-existe\",\"cantidad\":1}]", null)))
                     .andExpect(status().isNotFound());
 
             mockMvc.perform(post("/api/v1/boletas")
                             .header(HttpHeaders.AUTHORIZATION, bearer(clienteToken()))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"items\":[]}"))
+                            .content(boletaBody("[]", null)))
                     .andExpect(status().isBadRequest());
 
             mockMvc.perform(post("/api/v1/boletas")
                             .header(HttpHeaders.AUTHORIZATION, bearer(clienteToken()))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"items\":[{\"productoId\":\"nendoroid-daiwa-scarlet\",\"cantidad\":0}]}"))
+                            .content(boletaBody("[{\"productoId\":\"nendoroid-daiwa-scarlet\",\"cantidad\":0}]", null)))
                     .andExpect(status().isBadRequest());
         }
 
@@ -588,7 +710,7 @@ class ApiIntegrationTest {
             MvcResult result = mockMvc.perform(post("/api/v1/boletas")
                             .header(HttpHeaders.AUTHORIZATION, bearer(clienteToken()))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"items\":[{\"productoId\":\"" + id + "\",\"cantidad\":1}]}"))
+                            .content(boletaBody("[{\"productoId\":\"" + id + "\",\"cantidad\":1}]", null)))
                     .andExpect(status().isCreated())
                     .andReturn();
             long boletaId = json(result).get("id").asLong();
@@ -612,11 +734,11 @@ class ApiIntegrationTest {
         @Test
         @DisplayName("Un cliente no puede ver la boleta de otro cliente (403)")
         void clienteNoVeBoletaAjena() throws Exception {
-            String otroToken = registrarYObtenerToken("Otra Clienta", "otra@correo.cl", "secreto1");
+            String otroToken = registrarYObtenerToken("Otra", "otra@correo.cl", "secreto1", "18000005-4");
             MvcResult result = mockMvc.perform(post("/api/v1/boletas")
                             .header(HttpHeaders.AUTHORIZATION, bearer(otroToken))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"items\":[{\"productoId\":\"phat-calstone-light-o\",\"cantidad\":1}]}"))
+                            .content(boletaBody("[{\"productoId\":\"phat-calstone-light-o\",\"cantidad\":1}]", null)))
                     .andExpect(status().isCreated())
                     .andReturn();
             long boletaId = json(result).get("id").asLong();
@@ -635,7 +757,7 @@ class ApiIntegrationTest {
         void boletasRequierenAutenticacion() throws Exception {
             mockMvc.perform(post("/api/v1/boletas")
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"items\":[{\"productoId\":\"nendoroid-daiwa-scarlet\",\"cantidad\":1}]}"))
+                            .content(boletaBody("[{\"productoId\":\"nendoroid-daiwa-scarlet\",\"cantidad\":1}]", null)))
                     .andExpect(status().isUnauthorized());
             mockMvc.perform(get("/api/v1/boletas")).andExpect(status().isUnauthorized());
         }
@@ -646,7 +768,7 @@ class ApiIntegrationTest {
             mockMvc.perform(post("/api/v1/boletas")
                             .header(HttpHeaders.AUTHORIZATION, bearer(clienteToken()))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"items\":[{\"productoId\":\"pop-up-parade-fine-motion-l\",\"cantidad\":1}]}"))
+                            .content(boletaBody("[{\"productoId\":\"pop-up-parade-fine-motion-l\",\"cantidad\":1}]", null)))
                     .andExpect(status().isCreated());
 
             mockMvc.perform(delete("/api/v1/productos/pop-up-parade-fine-motion-l")
@@ -668,10 +790,13 @@ class ApiIntegrationTest {
             MvcResult result = mockMvc.perform(post("/api/v1/usuarios")
                             .header(HttpHeaders.AUTHORIZATION, bearer(adminToken()))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"nombre\":\"Vendedor Nuevo\",\"email\":\"v2@machanstore.cl\","
-                                    + "\"password\":\"clave123\",\"rol\":\"VENDEDOR\"}"))
+                            .content("{\"nombre\":\"Vendedor\",\"apellidos\":\"Nuevo\",\"run\":\"18000007-0\","
+                                    + "\"email\":\"v2@machanstore.cl\",\"password\":\"clave123\","
+                                    + "\"direccion\":\"Calle Vendedor 1\",\"rol\":\"VENDEDOR\"}"))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.rol").value("VENDEDOR"))
+                    .andExpect(jsonPath("$.run").value("18000007-0"))
+                    .andExpect(jsonPath("$.apellidos").value("Nuevo"))
                     .andReturn();
             long id = json(result).get("id").asLong();
 
@@ -727,11 +852,11 @@ class ApiIntegrationTest {
         @Test
         @DisplayName("No se elimina un usuario con boletas (409)")
         void usuarioConBoletasNoSeElimina() throws Exception {
-            String token = registrarYObtenerToken("Compradora", "compradora@correo.cl", "secreto1");
+            String token = registrarYObtenerToken("Compradora", "compradora@correo.cl", "secreto1", "18000006-2");
             mockMvc.perform(post("/api/v1/boletas")
                             .header(HttpHeaders.AUTHORIZATION, bearer(token))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"items\":[{\"productoId\":\"pop-up-parade-mihono-bourbon\",\"cantidad\":1}]}"))
+                            .content(boletaBody("[{\"productoId\":\"pop-up-parade-mihono-bourbon\",\"cantidad\":1}]", null)))
                     .andExpect(status().isCreated());
 
             MvcResult me = mockMvc.perform(get("/api/v1/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(token)))
