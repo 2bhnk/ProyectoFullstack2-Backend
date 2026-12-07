@@ -45,14 +45,17 @@ public class UsuarioController {
     }
 
     @GetMapping
-    @Operation(summary = "Lista todos los usuarios")
+    @Operation(summary = "Lista todos los usuarios",
+            description = "Requiere rol ADMIN. Devuelve los usuarios con sus datos personales (RUN, apellidos y dirección) "
+                    + "y sin la contraseña.")
     @ApiResponse(responseCode = "200", description = "Listado de usuarios (sin contraseñas)")
     public ResponseEntity<List<UsuarioResponse>> listar() {
         return ResponseEntity.ok(usuarioService.listar());
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Detalle de un usuario")
+    @Operation(summary = "Detalle de un usuario",
+            description = "Requiere rol ADMIN. Devuelve un usuario por id, incluyendo RUN, apellidos y dirección, sin la contraseña.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Usuario encontrado"),
         @ApiResponse(responseCode = "404", description = "Usuario inexistente")
