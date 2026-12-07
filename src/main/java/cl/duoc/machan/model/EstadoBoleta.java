@@ -4,5 +4,6 @@ package cl.duoc.machan.model;
 public enum EstadoBoleta {
     PAGADA,
     PENDIENTE,
+    RECHAZADA,
     CANCELADA
 }

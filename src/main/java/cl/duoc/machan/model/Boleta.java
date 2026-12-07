@@ -61,6 +61,38 @@ public class Boleta {
     @Column(nullable = false, length = 20)
     private EstadoBoleta estado = EstadoBoleta.PAGADA;
 
+    // ---------- Despacho ----------
+    @Column(length = 250)
+    private String direccionDespacho;
+
+    @Column(length = 120)
+    private String comunaDespacho;
+
+    /** Costo de despacho en CLP (0 si el envío es gratis). */
+    @Min(0)
+    @Column(nullable = false)
+    private Long costoDespacho = 0L;
+
+    // ---------- Pago simulado ----------
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private MetodoPago metodoPago;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private EstadoPago estadoPago = EstadoPago.PENDIENTE;
+
+    /** Solo se guardan los últimos 4 dígitos; nunca el número completo de la tarjeta. */
+    @Column(length = 4)
+    private String tarjetaUltimos4;
+
+    /**
+     * Indica si esta boleta descontó stock. Una boleta con pago rechazado no descuenta
+     * inventario y, por lo tanto, al cancelarla no debe reponerlo.
+     */
+    @Column(nullable = false)
+    private boolean stockDescontado = false;
+
     @OneToMany(mappedBy = "boleta", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<DetalleBoleta> detalles = new ArrayList<>();
 
@@ -134,6 +166,62 @@ public class Boleta {
 
     public void setEstado(EstadoBoleta estado) {
         this.estado = estado;
+    }
+
+    public String getDireccionDespacho() {
+        return direccionDespacho;
+    }
+
+    public void setDireccionDespacho(String direccionDespacho) {
+        this.direccionDespacho = direccionDespacho;
+    }
+
+    public String getComunaDespacho() {
+        return comunaDespacho;
+    }
+
+    public void setComunaDespacho(String comunaDespacho) {
+        this.comunaDespacho = comunaDespacho;
+    }
+
+    public Long getCostoDespacho() {
+        return costoDespacho;
+    }
+
+    public void setCostoDespacho(Long costoDespacho) {
+        this.costoDespacho = costoDespacho;
+    }
+
+    public MetodoPago getMetodoPago() {
+        return metodoPago;
+    }
+
+    public void setMetodoPago(MetodoPago metodoPago) {
+        this.metodoPago = metodoPago;
+    }
+
+    public EstadoPago getEstadoPago() {
+        return estadoPago;
+    }
+
+    public void setEstadoPago(EstadoPago estadoPago) {
+        this.estadoPago = estadoPago;
+    }
+
+    public String getTarjetaUltimos4() {
+        return tarjetaUltimos4;
+    }
+
+    public void setTarjetaUltimos4(String tarjetaUltimos4) {
+        this.tarjetaUltimos4 = tarjetaUltimos4;
+    }
+
+    public boolean isStockDescontado() {
+        return stockDescontado;
+    }
+
+    public void setStockDescontado(boolean stockDescontado) {
+        this.stockDescontado = stockDescontado;
     }
 
     public List<DetalleBoleta> getDetalles() {

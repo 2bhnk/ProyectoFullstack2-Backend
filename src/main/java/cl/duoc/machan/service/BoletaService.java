@@ -8,6 +8,7 @@ import cl.duoc.machan.exception.ApiException;
 import cl.duoc.machan.model.Boleta;
 import cl.duoc.machan.model.DetalleBoleta;
 import cl.duoc.machan.model.EstadoBoleta;
+import cl.duoc.machan.model.EstadoPago;
 import cl.duoc.machan.model.Producto;
 import cl.duoc.machan.model.Rol;
 import cl.duoc.machan.model.Usuario;
@@ -47,17 +48,24 @@ public class BoletaService {
 
     private static final int MAX_UNIDADES_POR_PRODUCTO = 50;
 
+    /** Costo fijo de despacho y monto desde el cual el envío es gratis. */
+    public static final long COSTO_DESPACHO = 4990L;
+    public static final long MONTO_ENVIO_GRATIS = 50000L;
+
     private final BoletaRepository boletaRepository;
     private final UsuarioRepository usuarioRepository;
     private final ProductoService productoService;
+    private final PagoSimuladoService pagoSimuladoService;
 
     public BoletaService(
             BoletaRepository boletaRepository,
             UsuarioRepository usuarioRepository,
-            ProductoService productoService) {
+            ProductoService productoService,
+            PagoSimuladoService pagoSimuladoService) {
         this.boletaRepository = boletaRepository;
         this.usuarioRepository = usuarioRepository;
         this.productoService = productoService;
+        this.pagoSimuladoService = pagoSimuladoService;
     }
 
     /** Confirma la compra del carrito del usuario autenticado. */
@@ -87,18 +95,26 @@ public class BoletaService {
             productos.put(producto.getId(), producto);
         }
 
-        // 3 y 4. Descontar stock y armar los detalles con el precio vigente del servidor.
+        // 3. Procesar el pago simulado ANTES de tocar el stock.
+        PagoSimuladoService.ResultadoPago pago =
+                pagoSimuladoService.procesar(request.metodoPago(), request.numeroTarjeta());
+        boolean pagoAprobado = pago.estado() == EstadoPago.APROBADO;
+
+        // 4. Armar los detalles con el precio vigente del servidor.
         Boleta boleta = new Boleta();
         boleta.setUsuario(usuario);
         boleta.setFecha(LocalDateTime.now());
-        boleta.setEstado(EstadoBoleta.PAGADA);
+        boleta.setEstado(pagoAprobado ? EstadoBoleta.PAGADA : EstadoBoleta.RECHAZADA);
+        boleta.setEstadoPago(pago.estado());
+        boleta.setMetodoPago(request.metodoPago());
+        boleta.setTarjetaUltimos4(pago.ultimos4());
+        boleta.setDireccionDespacho(request.direccionDespacho().trim());
+        boleta.setComunaDespacho(request.comunaDespacho().trim());
 
         long subtotal = 0L;
         for (Map.Entry<String, Integer> linea : cantidades.entrySet()) {
             Producto producto = productos.get(linea.getKey());
             int cantidad = linea.getValue();
-
-            productoService.descontarStock(producto.getId(), cantidad);
 
             DetalleBoleta detalle = new DetalleBoleta(producto, cantidad, producto.getPrecio());
             boleta.agregarDetalle(detalle);
@@ -107,13 +123,23 @@ public class BoletaService {
 
         double porcentaje = porcentajeDescuento(request.cupon());
         long descuento = Math.round(subtotal * porcentaje);
+        long costoDespacho = subtotal >= MONTO_ENVIO_GRATIS ? 0L : COSTO_DESPACHO;
 
         boleta.setSubtotal(subtotal);
         boleta.setDescuento(descuento);
-        boleta.setTotal(Math.max(0L, subtotal - descuento));
+        boleta.setCostoDespacho(costoDespacho);
+        boleta.setTotal(Math.max(0L, subtotal - descuento + costoDespacho));
         boleta.setCupon(porcentaje > 0 ? normalizarCupon(request.cupon()) : null);
 
-        // 5. Persistir (los detalles se guardan en cascada).
+        // 5. Solo un pago aprobado descuenta stock y suma unidades vendidas.
+        if (pagoAprobado) {
+            for (Map.Entry<String, Integer> linea : cantidades.entrySet()) {
+                productoService.descontarStock(linea.getKey(), linea.getValue());
+            }
+            boleta.setStockDescontado(true);
+        }
+
+        // 6. Persistir (los detalles se guardan en cascada).
         return toResponse(boletaRepository.save(boleta));
     }
 
@@ -164,13 +190,18 @@ public class BoletaService {
         if (actual == nuevoEstado) {
             return toResponse(boleta);
         }
+        if (actual == EstadoBoleta.RECHAZADA) {
+            throw ApiException.conflicto("La boleta #" + id
+                    + " tiene el pago rechazado y no puede reactivarse. Crea una compra nueva.");
+        }
         if (actual == EstadoBoleta.CANCELADA) {
             throw ApiException.conflicto("La boleta #" + id + " ya está cancelada y no puede cambiar de estado.");
         }
-        if (nuevoEstado == EstadoBoleta.CANCELADA) {
+        if (nuevoEstado == EstadoBoleta.CANCELADA && boleta.isStockDescontado()) {
             for (DetalleBoleta detalle : boleta.getDetalles()) {
                 productoService.reponerStock(detalle.getProducto().getId(), detalle.getCantidad());
             }
+            boleta.setStockDescontado(false);
         }
         boleta.setEstado(nuevoEstado);
         return toResponse(boletaRepository.save(boleta));
@@ -241,9 +272,15 @@ public class BoletaService {
                 boleta.getUsuario().getEmail(),
                 boleta.getSubtotal(),
                 boleta.getDescuento(),
+                boleta.getCostoDespacho(),
                 boleta.getTotal(),
                 boleta.getCupon(),
                 boleta.getEstado(),
+                boleta.getEstadoPago(),
+                boleta.getMetodoPago(),
+                boleta.getTarjetaUltimos4(),
+                boleta.getDireccionDespacho(),
+                boleta.getComunaDespacho(),
                 detalles);
     }
 }

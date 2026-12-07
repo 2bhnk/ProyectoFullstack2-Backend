@@ -42,13 +42,15 @@ public class BoletaController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('CLIENTE','ADMIN','VENDEDOR')")
-    @Operation(summary = "Confirma la compra del carrito",
-            description = "Valida el stock de todos los productos, calcula subtotal, cupón y total en el servidor, "
-                    + "descuenta el inventario y crea la boleta en una sola transacción. "
-                    + "Cupones: DUOC20 / correo @duocuc.cl (20%), PRIDE10 (10%).")
+    @Operation(summary = "Confirma la compra del carrito (checkout con despacho y pago)",
+            description = "Valida el stock de todos los productos, calcula subtotal, cupón, despacho y total en el servidor. "
+                    + "Con pago aprobado descuenta el inventario; con pago rechazado crea la boleta RECHAZADA sin tocar el stock. "
+                    + "Cupones: DUOC20 / correo @duocuc.cl (20%), PRIDE10 (10%). "
+                    + "Despacho: gratis desde $50.000; bajo ese monto $4.990. "
+                    + "Pago simulado: la tarjeta 4000000000000002 o cualquier número terminado en 0000 se rechaza.")
     @ApiResponses({
-        @ApiResponse(responseCode = "201", description = "Boleta creada y stock descontado"),
-        @ApiResponse(responseCode = "400", description = "Carrito vacío, cantidad inválida o stock insuficiente"),
+        @ApiResponse(responseCode = "201", description = "Boleta creada (PAGADA o RECHAZADA según el pago simulado)"),
+        @ApiResponse(responseCode = "400", description = "Carrito vacío, cantidad inválida, stock insuficiente o tarjeta inválida"),
         @ApiResponse(responseCode = "401", description = "Sin token"),
         @ApiResponse(responseCode = "404", description = "Algún producto no existe")
     })
