@@ -17,3 +17,8 @@ spring:
   h2:
     console:
       enabled: false
+
+# Clave SOLO para el contexto de pruebas automatizadas. No se usa en desarrollo/producción.
+app:
+  jwt:
+    secret: "dGVzdC1zZWNyZXQtbWFjaGFuLXN0b3JlLXNvbG8tcGFyYS1wcnVlYmFzLWF1dG9tYXRpemFkYXM="

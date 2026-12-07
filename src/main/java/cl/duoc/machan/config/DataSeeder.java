@@ -65,19 +65,43 @@ public class DataSeeder implements CommandLineRunner {
 
     private int sembrarUsuarios() {
         int creados = 0;
-        creados += crearUsuarioSiNoExiste("Administrador Machan", "admin@machanstore.cl", "admin123", Rol.ADMIN);
-        creados += crearUsuarioSiNoExiste("Valentina Vendedora", "vendedor@machanstore.cl", "vendedor123", Rol.VENDEDOR);
-        creados += crearUsuarioSiNoExiste("Cliente Invitado", "cliente@machanstore.cl", "cliente123", Rol.CLIENTE);
-        creados += crearUsuarioSiNoExiste("Daniela Coleccionista", "daniela@correo.cl", "cliente123", Rol.CLIENTE);
+        creados += crearUsuarioSiNoExiste("Administrador", "Machan Store", "12345678-5",
+                "admin@machanstore.cl", "admin123", "Av. Providencia 1234, Santiago", Rol.ADMIN);
+        creados += crearUsuarioSiNoExiste("Valentina", "Vendedora Pérez", "13456789-9",
+                "vendedor@machanstore.cl", "vendedor123", "Av. Libertador 456, Santiago", Rol.VENDEDOR);
+        creados += crearUsuarioSiNoExiste("Cliente", "Invitado Demo", "15678901-1",
+                "cliente@machanstore.cl", "cliente123", "Calle Falsa 742, Ñuñoa", Rol.CLIENTE);
+        creados += crearUsuarioSiNoExiste("Daniela", "Coleccionista Rojas", "16789012-1",
+                "daniela@correo.cl", "cliente123", "Av. Matta 890, Santiago", Rol.CLIENTE);
         return creados;
     }
 
-    private int crearUsuarioSiNoExiste(String nombre, String email, String password, Rol rol) {
-        if (usuarioRepository.existsByEmailIgnoreCase(email)) {
+    private int crearUsuarioSiNoExiste(String nombre, String apellidos, String run, String email,
+                                       String password, String direccion, Rol rol) {
+        return usuarioRepository.findByEmailIgnoreCase(email).map(existente -> {
+            // Completa datos personales en bases creadas con versiones anteriores del modelo.
+            boolean cambios = false;
+            if (existente.getRun() == null) {
+                existente.setRun(run);
+                cambios = true;
+            }
+            if (existente.getApellidos() == null) {
+                existente.setApellidos(apellidos);
+                cambios = true;
+            }
+            if (existente.getDireccion() == null) {
+                existente.setDireccion(direccion);
+                cambios = true;
+            }
+            if (cambios) {
+                usuarioRepository.save(existente);
+            }
             return 0;
-        }
-        usuarioRepository.save(new Usuario(nombre, email, passwordEncoder.encode(password), rol));
-        return 1;
+        }).orElseGet(() -> {
+            usuarioRepository.save(new Usuario(nombre, apellidos, run, email,
+                    passwordEncoder.encode(password), direccion, rol));
+            return 1;
+        });
     }
 
     // ---------- Categorías ----------

@@ -44,7 +44,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = authHeader.substring(7);
 
         try {
-            if (jwtService.esValido(token)
+            // Un refresh token no debe autenticar endpoints protegidos.
+            if (jwtService.esTokenDeAcceso(token)
                     && SecurityContextHolder.getContext().getAuthentication() == null) {
                 String email = jwtService.extraerEmail(token);
                 UserDetails userDetails = userDetailsService.loadUserByUsername(email);

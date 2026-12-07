@@ -45,8 +45,9 @@ springdoc:
 
 app:
   jwt:
-    # Clave HMAC-SHA256 (mínimo 32 bytes). En producción usar la variable de entorno JWT_SECRET.
-    secret: ${JWT_SECRET:c2VjcmV0by1tcXV5LWV4dGVuc28tcGFyYS1qd3QtbWFjaGFuLXN0b3JlLTIwMjYtZHV1Yy1mdWxsc3RhY2s=}
+    # Clave HMAC-SHA256 propia (mínimo 32 bytes). NO tiene valor por defecto:
+    # el backend no arranca si JWT_SECRET no está configurado. Ver README.
+    secret: ${JWT_SECRET}
     expiration-ms: 3600000          # 1 hora
     refresh-expiration-ms: 86400000 # 24 horas
   cors:

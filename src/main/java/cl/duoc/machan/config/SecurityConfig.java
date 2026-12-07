@@ -66,8 +66,9 @@ public class SecurityConfig {
                 // --- Preflight CORS ---
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                // --- Público: autenticación ---
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/registro").permitAll()
+                // --- Público: autenticación y renovación de sesión ---
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/registro",
+                        "/api/v1/auth/refresh").permitAll()
 
                 // --- Público: documentación Swagger y consola H2 (solo perfil dev) ---
                 .requestMatchers(RUTAS_SWAGGER).permitAll()
@@ -98,8 +99,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v*/boletas/**").hasAnyRole("CLIENTE", "ADMIN", "VENDEDOR")
                 .requestMatchers(HttpMethod.GET, "/api/v*/boletas/**").authenticated()
 
-                // --- Perfil propio y renovación de token ---
-                .requestMatchers("/api/v1/auth/me", "/api/v1/auth/refresh").authenticated()
+                // --- Perfil propio (el refresh ya es público) ---
+                .requestMatchers("/api/v1/auth/me").authenticated()
 
                 // --- Cualquier otra ruta de la API requiere autenticación ---
                 .requestMatchers("/api/**").authenticated()

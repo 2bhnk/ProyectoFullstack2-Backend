@@ -9,13 +9,14 @@ import cl.duoc.machan.model.Rol;
 import cl.duoc.machan.model.Usuario;
 import cl.duoc.machan.repository.UsuarioRepository;
 import cl.duoc.machan.security.JwtService;
+import cl.duoc.machan.util.RunValidator;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Autenticación: registro, login y emisión de tokens JWT. */
+/** Autenticación: registro, login, emisión y renovación de tokens JWT. */
 @Service
 public class AuthService {
 
@@ -39,19 +40,32 @@ public class AuthService {
     @Transactional
     public AuthResponse registrar(RegistroRequest request) {
         String email = request.email().trim().toLowerCase();
+        String run = RunValidator.normalizar(request.run());
 
         if (usuarioRepository.existsByEmailIgnoreCase(email)) {
             throw ApiException.conflicto("Este correo ya se encuentra registrado.");
         }
+        if (!RunValidator.esValido(run)) {
+            throw ApiException.badRequest("El RUN ingresado no es válido.");
+        }
+        if (usuarioRepository.existsByRunIgnoreCase(run)) {
+            throw ApiException.conflicto("Este RUN ya se encuentra registrado.");
+        }
 
-        Usuario usuario = new Usuario(request.nombre().trim(), email,
-                passwordEncoder.encode(request.password()), Rol.CLIENTE);
+        Usuario usuario = new Usuario(
+                request.nombre().trim(),
+                request.apellidos().trim(),
+                run,
+                email,
+                passwordEncoder.encode(request.password()),
+                request.direccion().trim(),
+                Rol.CLIENTE);
         usuarioRepository.save(usuario);
 
-        return emitirToken(usuario);
+        return emitirSesion(usuario);
     }
 
-    /** Valida credenciales contra la BD y emite el token JWT. */
+    /** Valida credenciales contra la BD y emite access + refresh token. */
     public AuthResponse login(LoginRequest request) {
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.email().trim().toLowerCase(), request.password()));
@@ -59,28 +73,43 @@ public class AuthService {
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(request.email().trim())
                 .orElseThrow(() -> ApiException.badRequest("Correo o contraseña incorrectos."));
 
-        return emitirToken(usuario);
+        return emitirSesion(usuario);
     }
 
-    /** Emite un token de acceso con los datos del usuario. */
-    public AuthResponse emitirToken(Usuario usuario) {
+    /** Emite un access token y un refresh token con los datos del usuario. */
+    public AuthResponse emitirSesion(Usuario usuario) {
         String token = jwtService.generarToken(usuario);
-        return AuthResponse.bearer(token, jwtService.getExpirationMs(), toResponse(usuario));
+        String refreshToken = jwtService.generarTokenRenovacion(usuario);
+        return AuthResponse.bearer(
+                token,
+                refreshToken,
+                jwtService.getExpirationMs(),
+                jwtService.getRefreshExpirationMs(),
+                toResponse(usuario));
     }
 
-    /** Renovación segura: emite un token nuevo si el actual sigue siendo válido. */
-    public AuthResponse renovar(String tokenActual) {
-        if (!jwtService.esValido(tokenActual)) {
-            throw new ApiException(org.springframework.http.HttpStatus.UNAUTHORIZED,
-                    "El token es inválido o expiró. Inicia sesión nuevamente.");
+    /**
+     * Renueva la sesión con un refresh token.
+     * Rota el refresh token: el anterior deja de ser necesario y se entrega uno nuevo.
+     */
+    public AuthResponse refrescar(String refreshToken) {
+        if (!jwtService.esTokenDeRenovacion(refreshToken)) {
+            throw ApiException.noAutorizado("El refresh token es inválido o expiró. Inicia sesión nuevamente.");
         }
-        String email = jwtService.extraerEmail(tokenActual);
+        String email = jwtService.extraerEmail(refreshToken);
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> ApiException.noEncontrado("Usuario no encontrado."));
-        return emitirToken(usuario);
+                .orElseThrow(() -> ApiException.noAutorizado("El usuario de la sesión ya no existe."));
+        return emitirSesion(usuario);
     }
 
     public UsuarioResponse toResponse(Usuario usuario) {
-        return new UsuarioResponse(usuario.getId(), usuario.getNombre(), usuario.getEmail(), usuario.getRol());
+        return new UsuarioResponse(
+                usuario.getId(),
+                usuario.getNombre(),
+                usuario.getApellidos(),
+                usuario.getRun(),
+                usuario.getEmail(),
+                usuario.getDireccion(),
+                usuario.getRol());
     }
 }

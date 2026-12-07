@@ -3,6 +3,7 @@ package cl.duoc.machan.web;
 import cl.duoc.machan.config.OpenApiConfig;
 import cl.duoc.machan.dto.AuthResponse;
 import cl.duoc.machan.dto.LoginRequest;
+import cl.duoc.machan.dto.RefreshTokenRequest;
 import cl.duoc.machan.dto.RegistroRequest;
 import cl.duoc.machan.dto.UsuarioResponse;
 import cl.duoc.machan.exception.ApiException;
@@ -23,7 +24,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -79,20 +79,16 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    @PreAuthorize("isAuthenticated()")
-    @SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME)
-    @Operation(summary = "Renueva el token",
-            description = "Emite un token nuevo con vigencia completa si el actual sigue siendo válido.")
+    @Operation(summary = "Renueva la sesión con un refresh token",
+            description = "Público. Recibe el refresh token emitido en el login y devuelve un access token nuevo "
+                    + "junto con un refresh token rotado. Un access token no sirve en este endpoint.")
     @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Token renovado"),
-        @ApiResponse(responseCode = "401", description = "Token ausente, inválido o expirado")
+        @ApiResponse(responseCode = "200", description = "Sesión renovada; devuelve token y refreshToken"),
+        @ApiResponse(responseCode = "400", description = "Falta el refresh token"),
+        @ApiResponse(responseCode = "401", description = "Refresh token inválido, alterado o expirado")
     })
-    public ResponseEntity<AuthResponse> refresh(
-            @Parameter(hidden = true) @RequestHeader(value = "Authorization", required = false) String authHeader) {
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            throw ApiException.noAutorizado("Encabezado Authorization con token Bearer requerido.");
-        }
-        return ResponseEntity.ok(authService.renovar(authHeader.substring(7)));
+    public ResponseEntity<AuthResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok(authService.refrescar(request.refreshToken()));
     }
 
     private Usuario usuarioActual(Authentication authentication) {

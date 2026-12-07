@@ -7,6 +7,7 @@ import cl.duoc.machan.model.Rol;
 import cl.duoc.machan.model.Usuario;
 import cl.duoc.machan.repository.BoletaRepository;
 import cl.duoc.machan.repository.UsuarioRepository;
+import cl.duoc.machan.util.RunValidator;
 import java.util.List;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -54,9 +55,16 @@ public class UsuarioService {
         if (request.password() == null || request.password().isBlank()) {
             throw ApiException.badRequest("La contraseña es obligatoria al crear un usuario.");
         }
+        String run = normalizarYValidarRun(request.run(), null);
 
-        Usuario usuario = new Usuario(request.nombre().trim(), email,
-                passwordEncoder.encode(request.password()), request.rol());
+        Usuario usuario = new Usuario(
+                request.nombre().trim(),
+                limpiar(request.apellidos()),
+                run,
+                email,
+                passwordEncoder.encode(request.password()),
+                limpiar(request.direccion()),
+                request.rol());
         return toResponse(usuarioRepository.save(usuario));
     }
 
@@ -76,6 +84,11 @@ public class UsuarioService {
         usuario.setNombre(request.nombre().trim());
         usuario.setEmail(email);
         usuario.setRol(request.rol());
+        if (request.apellidos() != null) usuario.setApellidos(limpiar(request.apellidos()));
+        if (request.direccion() != null) usuario.setDireccion(limpiar(request.direccion()));
+        if (request.run() != null && !request.run().isBlank()) {
+            usuario.setRun(normalizarYValidarRun(request.run(), usuario.getId()));
+        }
         if (request.password() != null && !request.password().isBlank()) {
             usuario.setPassword(passwordEncoder.encode(request.password()));
         }
@@ -132,7 +145,35 @@ public class UsuarioService {
                 .orElseThrow(() -> ApiException.noEncontrado("Usuario no encontrado con id " + id));
     }
 
+    /** Normaliza, valida el dígito verificador y garantiza que el RUN no esté usado por otro usuario. */
+    private String normalizarYValidarRun(String run, Long idActual) {
+        if (run == null || run.isBlank()) {
+            return null;
+        }
+        String normalizado = RunValidator.normalizar(run);
+        if (!RunValidator.esValido(normalizado)) {
+            throw ApiException.badRequest("El RUN ingresado no es válido.");
+        }
+        usuarioRepository.findByRunIgnoreCase(normalizado).ifPresent(otro -> {
+            if (idActual == null || !otro.getId().equals(idActual)) {
+                throw ApiException.conflicto("Ese RUN ya está registrado por otro usuario.");
+            }
+        });
+        return normalizado;
+    }
+
+    private String limpiar(String valor) {
+        return valor == null ? null : valor.trim();
+    }
+
     private UsuarioResponse toResponse(Usuario usuario) {
-        return new UsuarioResponse(usuario.getId(), usuario.getNombre(), usuario.getEmail(), usuario.getRol());
+        return new UsuarioResponse(
+                usuario.getId(),
+                usuario.getNombre(),
+                usuario.getApellidos(),
+                usuario.getRun(),
+                usuario.getEmail(),
+                usuario.getDireccion(),
+                usuario.getRol());
     }
 }

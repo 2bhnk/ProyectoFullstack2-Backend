@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +35,19 @@ public class Usuario {
     @Size(max = 120, message = "El nombre no puede superar 120 caracteres")
     @Column(nullable = false, length = 120)
     private String nombre;
+
+    @Size(max = 120, message = "Los apellidos no pueden superar 120 caracteres")
+    @Column(length = 120)
+    private String apellidos;
+
+    /** RUN chileno con dígito verificador (ej: 12345678-9). Único cuando se informa. */
+    @Pattern(regexp = "^\\d{7,8}-[\\dkK]$", message = "El RUN debe tener el formato 12345678-9")
+    @Column(unique = true, length = 12)
+    private String run;
+
+    @Size(max = 250, message = "La dirección no puede superar 250 caracteres")
+    @Column(length = 250)
+    private String direccion;
 
     @NotBlank(message = "El correo es obligatorio")
     @Email(message = "El correo no tiene un formato válido")
@@ -67,6 +81,17 @@ public class Usuario {
         this.rol = rol;
     }
 
+    public Usuario(String nombre, String apellidos, String run, String email,
+                   String password, String direccion, Rol rol) {
+        this.nombre = nombre;
+        this.apellidos = apellidos;
+        this.run = run;
+        this.email = email;
+        this.password = password;
+        this.direccion = direccion;
+        this.rol = rol;
+    }
+
     public Long getId() {
         return id;
     }
@@ -81,6 +106,30 @@ public class Usuario {
 
     public void setNombre(String nombre) {
         this.nombre = nombre;
+    }
+
+    public String getApellidos() {
+        return apellidos;
+    }
+
+    public void setApellidos(String apellidos) {
+        this.apellidos = apellidos;
+    }
+
+    public String getRun() {
+        return run;
+    }
+
+    public void setRun(String run) {
+        this.run = run;
+    }
+
+    public String getDireccion() {
+        return direccion;
+    }
+
+    public void setDireccion(String direccion) {
+        this.direccion = direccion;
     }
 
     public String getEmail() {
