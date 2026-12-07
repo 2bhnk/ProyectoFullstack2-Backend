@@ -307,13 +307,7 @@ src/main/java/cl/duoc/machan/
 
 ## 11. Documentación del proyecto
 
-La documentación transversal está en la carpeta `docs/`:
-
-- `ERS.md` — Especificación de Requerimientos de Software.
-- `CHECKLIST-RETROALIMENTACION.md` — Correcciones de la EP3 y evidencia.
-- `PLAN-WILLIAM.md` — Plan de trabajo y verificación.
-- `GUIA-PRESENTACION.md` — Guion de defensa, JWT, modelo de datos y demo.
-- `GUIA-COMMITS.md` — Cómo publicar el historial en GitHub.
+La documentación interna del equipo (ERS, checklist, guías) se mantiene fuera del repositorio y no se versiona.
 
 ---
 
