@@ -7,10 +7,17 @@ spring:
       on-profile: mysql
 
   datasource:
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:machan_store}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Santiago&characterEncoding=UTF-8
+    # MYSQL_URL permite apuntar a una BD en la nube (TiDB, Clever Cloud, etc.)
+    # con su URL completa. Si no se define, se arma con MYSQL_HOST/PORT/DB.
+    url: ${MYSQL_URL:jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:machan_store}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Santiago&characterEncoding=UTF-8}
     username: ${MYSQL_USER:root}
     password: ${MYSQL_PASSWORD:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      # Servidores serverless (TiDB) cierran conexiones idle ~340 s:
+      # keepalive las mantiene vivas y max-lifetime las recicla a tiempo.
+      max-lifetime: 300000
+      keepalive-time: 60000
 
   jpa:
     hibernate:
