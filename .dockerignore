@@ -1,0 +1,8 @@
+# No subir al contexto de build de Docker
+target/
+data/
+.git/
+*.md
+.env
+.idea/
+*.iml
