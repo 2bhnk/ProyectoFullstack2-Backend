@@ -2,7 +2,7 @@
 
 Backend REST de **MachanStore**, tienda de figuras de colección desarrollada para el proyecto Fullstack 2 de Duoc UC.
 
-**Integrantes:** Benjamín Tapia · William Zamorano
+**Integrantes:** Kevin (CEO) · Benjamín Tapia · William Zamorano
 
 > Este repositorio contiene **solo el backend**. El frontend está en:
 > https://github.com/2bhnk/ProyectoFullstack2-Frontend
