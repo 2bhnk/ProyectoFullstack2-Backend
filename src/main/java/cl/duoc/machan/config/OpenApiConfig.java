@@ -19,14 +19,14 @@ import org.springframework.context.annotation.Configuration;
  * {@code @SecurityRequirement(name = "bearerAuth")}, por lo que en Swagger UI aparecen con candado:
  * se pulsa "Authorize", se pega el token devuelto por /api/v1/auth/login y se prueban directamente.
  *
- * Swagger UI: http://localhost:8080/swagger-ui.html
+ * Swagger UI: http://localhost:8067/swagger-ui.html
  */
 @Configuration
 public class OpenApiConfig {
 
     public static final String SECURITY_SCHEME = "bearerAuth";
 
-    @Value("${server.port:8080}")
+    @Value("${server.port:8067}")
     private String puerto;
 
     @Bean

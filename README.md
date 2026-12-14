@@ -30,7 +30,7 @@ Backend REST de **MachanStore**, tienda de figuras de colección desarrollada pa
 - **Maven 3.9+** (`mvn -version`). Si no está instalado:
   - Windows: descargar desde https://maven.apache.org/download.cgi y agregar `bin` al `PATH`.
   - macOS/Linux: `brew install maven` o `sudo apt install maven`.
-- Puerto **8080** libre (configurable con `PORT`).
+- Puerto **8067** libre (configurable con `PORT`).
 
 ---
 
@@ -72,11 +72,11 @@ $env:JWT_SECRET = "machan-store-clave-local-de-al-menos-32-bytes-2026"
 mvn spring-boot:run
 ```
 
-La API queda en `http://localhost:8080`.
+La API queda en `http://localhost:8067`.
 
-- Swagger UI: http://localhost:8080/swagger-ui.html
-- OpenAPI JSON: http://localhost:8080/v3/api-docs
-- Consola H2: http://localhost:8080/h2-console
+- Swagger UI: http://localhost:8067/swagger-ui.html
+- OpenAPI JSON: http://localhost:8067/v3/api-docs
+- Consola H2: http://localhost:8067/h2-console
   - JDBC URL: `jdbc:h2:file:./data/machan_store`
   - Usuario: `sa`
   - Contraseña: vacía
@@ -99,7 +99,7 @@ mvn spring-boot:run
 | Variable | Obligatoria | Por defecto | Descripción |
 |---|---|---|---|
 | `JWT_SECRET` | **Sí** | — | Clave HMAC-SHA256 (mínimo 32 bytes). |
-| `PORT` | No | `8080` | Puerto HTTP. |
+| `PORT` | No | `8067` | Puerto HTTP. |
 | `SPRING_PROFILES_ACTIVE` | No | `dev` | `dev` (H2) o `mysql`. |
 | `ALLOWED_ORIGINS` | No | `http://localhost:5173,...` | Orígenes CORS separados por coma. |
 | `MYSQL_HOST` | Solo perfil mysql | `localhost` | Host MySQL. |
@@ -136,7 +136,7 @@ mvn spring-boot:run
 ### 5.3 Ejemplo de login
 
 ```bash
-curl -X POST http://localhost:8080/api/v1/auth/login \
+curl -X POST http://localhost:8067/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@machanstore.cl","password":"admin123"}'
 ```
@@ -164,7 +164,7 @@ Respuesta:
 ### 5.4 Renovar sesión
 
 ```bash
-curl -X POST http://localhost:8080/api/v1/auth/refresh \
+curl -X POST http://localhost:8067/api/v1/auth/refresh \
   -H "Content-Type: application/json" \
   -d '{"refreshToken":"<refresh-token>"}'
 ```
